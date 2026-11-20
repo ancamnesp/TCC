@@ -1,0 +1,707 @@
+\documentclass{automatextcc}
+
+% A classe oficial já carrega os pacotes de formatação, matemática,
+% figuras, tabelas, referências e hiperlinks.
+\graphicspath{{imagens/}{images/}{figuras/}}
+\setcounter{tocdepth}{2}
+
+% Corrige a largura reservada aos rótulos dos capítulos no sumário.
+% A classe aumenta essa largura ao chegar aos apêndices, mas sua
+% definição original de \l@chapter não utiliza o valor calculado.
+\makeatletter
+\renewcommand*{\l@chapter}[2]{%
+  \@dottedtocline{0}{0em}{\automatextcc@chapnumindent}%
+  {\textbf{#1}}{\textbf{#2}}}
+\makeatother
+
+\newcommand{\CL}{Chen--Liu}
+\newcommand{\AR}{AR(12)}
+\newcommand{\CSR}{CSR}
+
+\begin{document}
+
+\title{Combinação de Previsões Macroeconômicas por Regressões de Subconjuntos Completos:\\ Uma Aplicação do Método de Chen e Liu à Base FRED-MD}
+
+\author{Mariana Ança}
+
+% Orientador
+\advisor{Prof. Dr. Hudson da Silva Torrent}{Orientador}
+\advisorinfo{Universidade Federal do Rio Grande do Sul -- Porto Alegre, RS}
+
+% Banca examinadora: substituir os campos abaixo quando os nomes forem definidos.
+\examinera{Prof.(a) Dr.(a) \ldots}
+\examinerainfo{Universidade Federal do Rio Grande do Sul -- Porto Alegre, RS}
+\examinerb{Prof.(a) Dr.(a) \ldots}
+\examinerbinfo{Universidade Federal do Rio Grande do Sul -- Porto Alegre, RS}
+
+\dept{\DEST}
+\date{2026}
+
+% Elementos pré-textuais definidos pelo modelo oficial do curso.
+\maketitulo
+\makefolhaderosto
+\makefolhadeaprovacaoA
+
+% Epígrafe
+\clearpage
+\thispagestyle{empty}
+\vspace*{\fill}
+\begin{flushright}
+    \textit{``Here comes the sun}\\
+    \textit{And I say}\\
+    \textit{It's all right''}\\[0.5cm]
+    George Harrison
+\end{flushright}
+
+\clearpage
+\chapter*{Agradecimentos}
+
+...
+
+% Palavras-chave em português e inglês.
+\keyword{Combinação de Previsões}
+\keyword{Regressões de Subconjuntos Completos}
+\keyword{Modelos Autorregressivos}
+\keyword{FRED-MD}
+\keyword{Capacidade Preditiva}
+
+\keyworde{Forecast Combination}
+\keyworde{Complete Subset Regressions}
+\keyworde{Autoregressive Models}
+\keyworde{FRED-MD}
+\keyworde{Predictive Ability}
+
+\begin{abstract}
+Este trabalho avalia o desempenho do método de combinação de previsões proposto por \citet{chenliu2023} em um conjunto amplo de séries macroeconômicas dos Estados Unidos. A aplicação utiliza 122 séries mensais da base FRED-MD, provenientes do \textit{vintage} de janeiro de 2016 empregado por \citet{medeiros2021}, entre fevereiro de 1960 e dezembro de 2015. As previsões são produzidas por regressões diretas para os horizontes de 1, 3, 6 e 12 meses, com janela móvel de tamanho fixo igual a 504 observações. O conjunto de candidatos contém um modelo restrito à média da variável dependente, 66 regressões de subconjuntos completos com duas defasagens e o modelo autorregressivo completo de ordem 12. O método de \CL{} é comparado ao modelo \AR{} e à combinação dos 66 modelos CSR com pesos iguais. O desempenho é avaliado por medidas de erro calculadas por série e pelo teste de capacidade preditiva de \citet{giacominiwhite2006}. A garantia de otimalidade assintótica de \citet{chenliu2023} refere-se ao horizonte de um passo; os horizontes maiores são analisados como extensão empírica com correção HAC para a dependência gerada por erros sobrepostos. Os resultados mostram desempenho muito próximo entre \CL{} e o \AR{}, com pequenas vantagens que dependem da medida e do horizonte. Frente ao CSR com pesos iguais, a evidência é particularmente favorável a \CL{} em um mês e se torna mais heterogênea em 12 meses. A análise dos pesos indica que o \AR{} recebe maior participação no curto prazo, ao passo que os modelos CSR ganham importância à medida que o horizonte aumenta.
+\end{abstract}
+
+\begin{englishabstract}
+This study evaluates the forecast-combination method proposed by \citet{chenliu2023} using a large set of United States macroeconomic time series. The empirical application considers 122 monthly series from the January 2016 vintage of FRED-MD used by \citet{medeiros2021}, covering February 1960 through December 2015. Direct forecasts are produced for horizons of 1, 3, 6, and 12 months using a fixed rolling window of 504 observations. The candidate pool contains an intercept-only model, 66 complete subset regressions with two active lags, and a full autoregressive model with 12 lags. The \CL{} combination is compared with the full \AR{} and the equally weighted combination of the 66 CSR models. Forecast performance is assessed through series-level error measures and the predictive-ability test of \citet{giacominiwhite2006}. The asymptotic optimality result in \citet{chenliu2023} applies to one-step-ahead forecasting; longer horizons are examined as an empirical extension using HAC corrections for the dependence induced by overlapping forecast errors. The results show very similar performance for \CL{} and the full autoregression, with small advantages that depend on the metric and horizon. Relative to equal weighting, the evidence is particularly favorable to \CL{} at the one-month horizon and becomes more heterogeneous at 12 months. Average weights show that the full autoregression is more important in the short run, while CSR models gain weight as the horizon increases.
+\end{englishabstract}
+
+\tableofcontents
+\listoftables
+\listoffigures
+
+\chapter{Introdução}
+\label{chap:introducao}
+
+Previsões macroeconômicas estão sujeitas a duas fontes importantes de incerteza: a incerteza sobre os parâmetros de cada modelo e a incerteza sobre a própria especificação. Mesmo quando diferentes modelos utilizam a mesma informação, suas previsões podem reagir de maneiras distintas a mudanças de persistência, choques e instabilidades da economia. A combinação de previsões procura explorar essa diversidade, reduzindo a dependência de uma única especificação potencialmente incorreta.
+
+Desde o trabalho seminal de \citet{batesgranger1969}, que demonstra que a combinação linear de duas previsões pode reduzir o erro quadrático médio quando os erros dos modelos não são perfeitamente correlacionados, a combinação passou a ser interpretada como uma forma de diversificação: modelos sujeitos a diferentes erros de especificação podem compensar parcialmente suas falhas. Desenvolvimentos posteriores discutem tanto a estimação de pesos quanto a robustez de regras simples de combinação \citep{grangerramanathan1984,hansen2007}.
+
+Sob perda quadrática, a solução teoricamente ótima depende da matriz de covariância dos erros de previsão. Na prática, essa matriz precisa ser estimada, e o erro de estimação dos pesos introduz ruído adicional que pode deteriorar o desempenho fora da amostra. Por essa razão, combinações simples com pesos iguais frequentemente se mostram difíceis de superar, fenômeno conhecido como \textit{forecast combination puzzle}. \citet{stockwatson2004}, \citet{timmermann2006} e \citet{smithwallis2009} discutem a robustez da média simples e o custo de estimar pesos quando a amostra é limitada em relação ao número de candidatos.
+
+Esse resultado não implica que pesos estimados sejam necessariamente inadequados. Ele mostra que o ganho decorrente de explorar diferenças de viés e correlação precisa ser suficientemente grande para compensar a incerteza associada à estimação dos pesos. A extensão da amostra, o horizonte de previsão e a estabilidade da relação entre as séries são, portanto, determinantes para o desempenho relativo.
+
+Uma forma de organizar a incerteza de especificação é a abordagem de regressões de subconjuntos completos (\textit{Complete Subset Regressions} --- CSR), de \citet{elliott2013}. Dado um conjunto de preditores e uma dimensão fixa, são estimados todos os subconjuntos possíveis, e suas previsões são combinadas. A estratégia gera uma forma de regularização por combinação e permite controlar o compromisso entre viés e variância mediante a dimensão dos subconjuntos.
+
+\citet{chenliu2023} propõem um método de média de modelos voltado à construção de combinações assintoticamente ótimas de sequências de previsões. Os pesos consideram conjuntamente a variância de estimação e o viés de especificação dos modelos candidatos. Além disso, a forma do risco assintótico depende do procedimento de estimação utilizado, o que torna relevante distinguir entre estimação recursiva e estimação com janela móvel.
+
+Este trabalho aplica o método de \CL{} a 122 séries mensais da base FRED-MD, provenientes do \textit{vintage} de janeiro de 2016 utilizado por \citet{medeiros2021}. Para cada série, são considerados 68 candidatos: a média da variável dependente na janela, os 66 modelos CSR formados por todos os pares possíveis entre 12 defasagens e o modelo \AR{} completo. São produzidas previsões diretas para 1, 3, 6 e 12 meses à frente, utilizando janela móvel de 504 observações. A combinação é comparada ao \AR{} e à média simples das previsões CSR. A previsão direta para vários passos segue a motivação discutida por \citet{marcellino2006}.
+
+O objetivo central é verificar se os pesos assintoticamente ótimos melhoram a acurácia fora da amostra. Mais especificamente, pretende-se: (i) comparar o desempenho de \CL{}, \AR{} e CSR com pesos iguais; (ii) avaliar se as diferenças são estatisticamente significativas pelo teste de \citet{giacominiwhite2006}; e (iii) examinar como os pesos da combinação variam entre modelos, séries e horizontes.
+
+A principal conclusão é que \CL{} e o \AR{} apresentam desempenho agregado muito próximo, embora \CL{} registre menor RMSE na maioria das séries. Frente ao CSR igual, a vantagem de \CL{} é clara em um mês, permanece favorável em três e seis meses e se torna heterogênea em 12 meses. Assim, os resultados oferecem evidência favorável ao método proposto, mas também mostram que a magnitude dos ganhos e sua significância dependem do horizonte e da medida de perda.
+
+Além desta introdução, o trabalho contém quatro capítulos. O Capítulo~\ref{chap:metodologia} apresenta o método de combinação de \citet{chenliu2023}, com ênfase na estimação da matriz de risco e dos pesos. O Capítulo~\ref{chap:estrategia} descreve a estratégia empírica: os modelos CSR, o desenho do experimento, a implementação do método de \CL{}, a base de dados, o esquema de janela móvel e os critérios de avaliação preditiva. O Capítulo~\ref{chap:resultados} discute os resultados de acurácia, os testes estatísticos e os pesos estimados. O Capítulo~\ref{chap:conclusao} reúne as conclusões e limitações.
+
+\chapter{Metodologia}
+\label{chap:metodologia}
+
+Este capítulo apresenta o método de combinação de \citet{chenliu2023}. A exposição é feita para um vetor genérico de preditores e para um conjunto arbitrário de modelos candidatos; a especificação particular adotada na aplicação empírica é detalhada no Capítulo~\ref{chap:estrategia}. A garantia formal de otimalidade assintótica refere-se ao horizonte de um passo à frente, distinção retomada na Seção~\ref{sec:escopo-horizontes}.
+
+\section{Modelos candidatos e previsão combinada}
+\label{sec:candidatos-cl}
+
+Considere a previsão direta de $y_{t+h}$, $h$ períodos à frente, a partir de um vetor $X_t\in\mathbb{R}^p$ de preditores observados na origem de previsão $t$, que pode incluir constante, defasagens da própria variável e outras variáveis explicativas. O modelo abrangente utiliza simultaneamente todos os preditores,
+\begin{equation}
+    y_{t+h}=X_t'\theta+\varepsilon_{t+h},
+    \label{eq:modelo-abrangente}
+\end{equation}
+e seu estimador de mínimos quadrados é denotado por $\widehat{\theta}^{*}$. Seja $T_h$ o número de observações efetivamente utilizadas na estimação e $X$ a matriz $T_h\times p$ cujas linhas são os vetores $X_t'$.
+
+Cada modelo candidato $j=1,\ldots,J$ utiliza um subconjunto dos preditores, extraído por uma matriz de seleção $S_j$, de dimensão $p_j\times p$:
+\begin{equation}
+    y_{t+h}=(S_jX_t)'\theta_j+\varepsilon_{j,t+h}.
+    \label{eq:candidato-cl}
+\end{equation}
+Denotando por $\widehat\theta_j$ o estimador de mínimos quadrados do candidato $j$, sua previsão é
+\begin{equation}
+    \widehat y^{(j)}_{t+h}=X_t'S_j'\widehat\theta_j.
+\end{equation}
+O conjunto de candidatos pode incluir modelos de diferentes dimensões, aninhados ou não entre si. Se $\widehat{\boldsymbol y}_{t+h}=(\widehat y^{(1)}_{t+h},\ldots,\widehat y^{(J)}_{t+h})'$ reúne as previsões dos $J$ candidatos, a previsão combinada é
+\begin{equation}
+    \widehat y^{CL}_{t+h}=\widehat{\boldsymbol y}_{t+h}'\widehat{\boldsymbol w},
+\end{equation}
+em que o vetor de pesos $\widehat{\boldsymbol w}$ pertence ao simplex, isto é, satisfaz $\boldsymbol w\geq 0$ e $\boldsymbol 1'\boldsymbol w=1$. Essas restrições impedem posições negativas e fazem da previsão combinada uma média ponderada das previsões individuais.
+
+\section{Risco assintótico e estimação dos pesos}
+\label{sec:risco-cl}
+
+\citet{chenliu2023} tratam a combinação como um problema de média de modelos sob aproximações locais. A matriz de risco quadrático assintótico pode ser representada por
+\begin{equation}
+    \Omega=A+B,
+\end{equation}
+em que $A$ resume a incerteza de estimação e $B$ representa o componente associado ao viés de especificação. A forma de $\Omega$ depende do esquema de estimação. Sendo $\lambda=\lim P/T_h$ a razão assintótica entre o número de previsões fora da amostra e o tamanho da amostra de estimação, \citet{chenliu2023} mostram que
+\begin{equation}
+    \Omega_{\mathrm{mov}}=A+B
+    \qquad\text{e}\qquad
+    \Omega_{\mathrm{rec}}(\lambda)=\lambda^{-1}\ln(1+\lambda)\,A+B,
+    \label{eq:omega-esquemas}
+\end{equation}
+para os esquemas com janela móvel e recursivo, respectivamente. Como $\lambda^{-1}\ln(1+\lambda)\to 1$ quando $\lambda\to 0$, os dois esquemas se aproximam quando o período de avaliação é curto em relação à amostra de estimação. À medida que $\lambda$ cresce, porém, a estimação recursiva reduz a importância relativa de $A$, enquanto, na janela móvel, incerteza de estimação e viés têm o mesmo peso e os pesos ótimos não dependem de $\lambda$. A seguir, descreve-se a versão para janela móvel, adotada neste trabalho.
+
+\subsection{Escopo teórico e horizontes de previsão}
+\label{sec:escopo-horizontes}
+
+A derivação de \citet{chenliu2023} é formulada para previsões de um passo à frente. Nesse caso, a condição de média condicional nula do erro populacional evita a dependência serial provocada pela sobreposição dos erros de previsão. Para previsões diretas com $h>1$, os erros associados a alvos sobrepostos podem apresentar estrutura de dependência do tipo MA($h-1$), e a extensão da teoria exige uma matriz de covariância de longo prazo apropriada.
+
+Neste trabalho, a análise de $h=1$ constitui a aplicação diretamente amparada pelo resultado teórico de \citet{chenliu2023}. Os horizontes de 3, 6 e 12 meses são tratados como extensões empíricas: a covariância dos escores é estimada por HAC com núcleo de Bartlett e $h-1$ defasagens, mas não se afirma que essa adaptação restabeleça, por si só, a otimalidade assintótica demonstrada para um passo à frente. Os resultados para $h>1$ devem, portanto, ser interpretados como evidência de desempenho fora da amostra.
+
+A matriz amostral de momentos é
+\begin{equation}
+    \widehat M_X=\frac{1}{T_h}X'X,
+    \label{eq:mx}
+\end{equation}
+e, para cada candidato,
+\begin{equation}
+    \widehat K_j
+    =S_j'\left(S_j\widehat M_XS_j'\right)^{-1}S_j.
+    \label{eq:kj}
+\end{equation}
+
+A incerteza de estimação depende da covariância de longo prazo dos escores do modelo abrangente. Definindo
+\begin{equation}
+    u_t=X_t\widehat\varepsilon_t^{*},
+\end{equation}
+em que $\widehat\varepsilon_t^{*}$ é o resíduo do modelo abrangente, as autocovariâncias amostrais dos escores são
+\begin{equation}
+    \widehat\Gamma_r
+    =\frac{1}{T_h}\sum_{t=r+1}^{T_h}u_tu_{t-r}'.
+\end{equation}
+Para acomodar a dependência dos erros de previsões diretas nos horizontes maiores, utiliza-se o estimador HAC de Newey--West com núcleo de Bartlett \citep{neweywest1987},
+\begin{equation}
+    \widehat W_X
+    =\widehat\Gamma_0
+    +\sum_{r=1}^{h-1}
+    \left(1-\frac{r}{h}\right)
+    \left(\widehat\Gamma_r+\widehat\Gamma_r'\right).
+    \label{eq:wx-hac}
+\end{equation}
+Quando $h=1$, a soma é vazia e a expressão se reduz ao estimador de White.
+
+O elemento $(j,\ell)$ da matriz que representa a incerteza de estimação é calculado por
+\begin{equation}
+    \widehat A_{j\ell}
+    =\operatorname{tr}\left(
+    \widehat M_X\widehat K_j
+    \widehat W_X\widehat K_\ell
+    \right).
+    \label{eq:ahat}
+\end{equation}
+O componente de viés de especificação é construído a partir de
+\begin{equation}
+    \widehat\vartheta_j
+    =\sqrt{T_h}\left(
+    \widehat\theta^{*}-S_j'\widehat\theta_j
+    \right),
+    \label{eq:vartheta}
+\end{equation}
+onde $S_j'\widehat\theta_j$ reinsere os coeficientes do submodelo no vetor de dimensão do modelo abrangente, preenchendo com zeros as variáveis omitidas. Reunindo os vetores em
+$\widehat\vartheta=(\widehat\vartheta_1,\ldots,\widehat\vartheta_J)$, obtém-se
+\begin{equation}
+    \widehat B
+    =\widehat\vartheta'
+    \widehat M_X
+    \widehat\vartheta.
+    \label{eq:bhat}
+\end{equation}
+
+No procedimento com janela móvel, a matriz estimada de risco é
+\begin{equation}
+    \widehat\Omega_{\mathrm{mov}}
+    =\widehat A+\widehat B.
+    \label{eq:omega-movel}
+\end{equation}
+Para um vetor de pesos $\boldsymbol w$, o critério estimado de erro quadrático médio assintótico de previsão é
+\begin{equation}
+    \widehat{AMSFE}(\boldsymbol w)
+    =\boldsymbol w'\widehat\Omega_{\mathrm{mov}}\boldsymbol w
+    =\boldsymbol w'(\widehat A+\widehat B)\boldsymbol w.
+    \label{eq:amsfe-cl}
+\end{equation}
+Os pesos da combinação são, então, obtidos pelo problema quadrático
+\begin{equation}
+    \widehat{\boldsymbol w}
+    =\arg\min_{\boldsymbol w}
+    \boldsymbol w'\widehat\Omega_{\mathrm{mov}}\boldsymbol w,
+    \qquad
+    \boldsymbol 1'\boldsymbol w=1,
+    \qquad
+    \boldsymbol w\geq 0.
+    \label{eq:pesos-cl}
+\end{equation}
+Assim, a matriz $\widehat A$ penaliza a incerteza gerada pela estimação dos modelos, enquanto $\widehat B$ penaliza o viés decorrente da omissão de regressores. Modelos maiores tendem a apresentar viés menor e variância de estimação maior, e o problema~\eqref{eq:pesos-cl} distribui os pesos de modo a equilibrar esses dois componentes.
+
+\chapter{Estratégia empírica}
+\label{chap:estrategia}
+
+O método de \CL{}, apresentado no Capítulo~\ref{chap:metodologia}, é formulado para um vetor genérico de preditores e para um conjunto arbitrário de modelos candidatos. Sua aplicação empírica exige escolhas concretas sobre os modelos, a produção das previsões, os concorrentes e os critérios de avaliação. Este capítulo apresenta as regressões de subconjuntos completos, os modelos de previsão direta, a implementação da combinação, a base com 122 séries derivadas da FRED-MD e o procedimento de estimação com janela móvel. Por fim, descreve as medidas de desempenho e o teste de capacidade preditiva de \citet{giacominiwhite2006}.
+
+\section{Regressões de subconjuntos completos}
+\label{sec:csr}
+
+A abordagem CSR de \citet{elliott2013} combina previsões geradas por todos os modelos que contêm um número fixo de preditores. Se há $K$ candidatos e cada submodelo contém $k$ variáveis, o número de especificações é
+\begin{equation}
+    J_{CSR}=\binom{K}{k}=\frac{K!}{k!(K-k)!}.
+\end{equation}
+
+Neste trabalho, $K=12$ defasagens e $k=2$, de modo que são estimados
+\begin{equation}
+    \binom{12}{2}=66
+\end{equation}
+modelos CSR para cada série, horizonte e origem de previsão. O uso de subconjuntos pequenos reduz a variância de estimação em relação ao modelo completo, mas pode introduzir viés pela omissão de defasagens relevantes. A combinação de todos os subconjuntos suaviza a escolha discreta de um único modelo e produz um mecanismo de regularização.
+
+\section{Modelos de previsão}
+\label{sec:modelos}
+
+Para cada variável, parte-se de uma especificação autorregressiva com 12 defasagens. A previsão direta para o horizonte $h$ é baseada em
+\begin{equation}
+    y_{t+h}=\beta_0+\sum_{j=0}^{11}\beta_{j+1}y_{t-j}+\varepsilon_{t+h}.
+    \label{eq:ar-direto}
+\end{equation}
+Uma regressão distinta é estimada para cada $h\in\{1,3,6,12\}$. Portanto, não se obtêm previsões longas pela iteração sucessiva de previsões de um passo.
+
+Para representar os modelos CSR, seja $\mathcal{L}_j\subset\{0,\ldots,11\}$ o conjunto de defasagens incluídas no submodelo $j$, com $|\mathcal{L}_j|=k=2$. A regressão direta correspondente é
+\begin{equation}
+    y_{t+h}
+    =\beta_{0,j}^{(h)}
+    +\sum_{\ell\in \mathcal{L}_j}\beta_{\ell+1,j}^{(h)}y_{t-\ell}
+    +\varepsilon_{j,t+h}^{(h)}.
+    \label{eq:csr-submodelo}
+\end{equation}
+Na origem de previsão $t$, o submodelo produz
+\begin{equation}
+    \widehat y_{t+h}^{(j)}
+    =\widehat\beta_{0,j}^{(h)}
+    +\sum_{\ell\in \mathcal{L}_j}\widehat\beta_{\ell+1,j}^{(h)}y_{t-\ell}.
+    \label{eq:csr-previsao}
+\end{equation}
+
+O conjunto de $J=68$ candidatos contém:
+\begin{enumerate}
+    \item um modelo apenas com intercepto, cuja previsão corresponde à média estimada da variável dependente na janela;
+    \item 66 modelos CSR, cada um formado por constante e uma dupla distinta entre as 12 defasagens;
+    \item o modelo abrangente \AR{}, que utiliza simultaneamente todas as defasagens.
+\end{enumerate}
+
+O primeiro concorrente é o próprio \AR{}. O segundo é a combinação CSR com pesos iguais,
+\begin{equation}
+    \widehat y^{CSR}_{t+h}=\frac{1}{66}\sum_{j=1}^{66}\widehat y^{(j)}_{t+h},
+\end{equation}
+na qual a média histórica e o \AR{} não entram. Já a combinação \CL{} distribui pesos entre os 68 candidatos.
+
+\section{Implementação do método de \CL{}}
+\label{sec:implementacao-cl}
+
+Na aplicação, o modelo abrangente~\eqref{eq:modelo-abrangente} corresponde ao \AR{} direto da equação~\eqref{eq:ar-direto}. O vetor de regressores é, portanto,
+\begin{equation}
+    X_t=(1,y_t,y_{t-1},\ldots,y_{t-11})',
+    \label{eq:xt-ar}
+\end{equation}
+com $p=13$, e $\widehat{\theta}^{*}$ é o estimador do modelo \AR{} completo. Os 68 candidatos são representados por matrizes de seleção que extraem colunas de $X_t$: para o modelo apenas com intercepto, $S_j$ seleciona somente a constante; para o submodelo CSR com defasagens $\mathcal{L}_j$, $S_j$ seleciona a constante e as colunas correspondentes a $y_{t-\ell}$, $\ell\in\mathcal{L}_j$; e, para o \AR{}, $S_j=I_{13}$. Neste último caso, $\widehat K_j=\widehat M_X^{-1}$ e $\widehat\vartheta_j=0$: o modelo abrangente não possui viés estimado de especificação, e sua contribuição para o risco decorre exclusivamente da incerteza de estimação. Os modelos menores, por sua vez, apresentam menor variância, mas componente de viés possivelmente não nulo, de modo que as matrizes $\widehat A$ e $\widehat B$, de dimensão $68\times 68$, capturam explicitamente o compromisso entre parcimônia e viés no conjunto de candidatos.
+
+Como as previsões são produzidas com janela móvel de tamanho fixo (Seção~\ref{sec:janela-movel}), utiliza-se a matriz de risco $\widehat\Omega_{\mathrm{mov}}$ da equação~\eqref{eq:omega-movel}, sem o fator $\lambda^{-1}\ln(1+\lambda)$ multiplicando $\widehat A$. A amostra efetiva $T_h$ varia com o horizonte, em razão da construção das defasagens e do alinhamento da variável dependente (Tabela~\ref{tab:procedimento-avaliacao}). A matriz $\widehat W_X$ é obtida pela equação~\eqref{eq:wx-hac}, com $h-1$ defasagens para $h>1$ e sem defasagens adicionais para $h=1$. Em cada janela, todos os modelos candidatos, as matrizes $\widehat A$ e $\widehat B$ e os pesos são reestimados, e o problema quadrático~\eqref{eq:pesos-cl} é resolvido numericamente com os pesos restringidos ao simplex. Para $h>1$, essa implementação deve ser entendida como a extensão empírica descrita na Seção~\ref{sec:escopo-horizontes}.
+
+\section{Base de dados}
+\label{sec:dados}
+
+A aplicação utiliza o arquivo \texttt{dados\_Medeiros.csv}, com 122 séries mensais provenientes do \textit{vintage} de janeiro de 2016 da FRED-MD, empregado por \citet{medeiros2021}. A FRED-MD foi desenvolvida para pesquisa macroeconômica com grandes conjuntos de dados \citep{mccrackenng2016}. Após as transformações já incorporadas ao arquivo, a amostra utilizada cobre fevereiro de 1960 a dezembro de 2015, totalizando 671 observações por série. O arquivo não apresenta datas duplicadas, lacunas mensais ou valores ausentes e foi utilizado sem novas transformações.
+
+As séries abrangem medidas de produção, mercado de trabalho, consumo, habitação, moeda e crédito, preços, taxas de juros, mercados financeiros e câmbio. Os valores foram utilizados como fornecidos no arquivo, sem nova transformação ou padronização. Por essa razão, a interpretação do RMSE médio entre séries exige cautela, enquanto razões e frequências calculadas dentro de cada série são invariantes à unidade de medida. A versão dos dados e as transformações aplicadas antes da disponibilização do arquivo integram a procedência da base utilizada e são documentadas no material de reprodução.
+
+A Tabela~\ref{tab:procedimento-avaliacao} resume a configuração da avaliação preditiva. A janela móvel contém 504 observações mensais brutas. Após a construção das 12 defasagens e o alinhamento da variável dependente com cada horizonte, o número efetivo de observações utilizado em cada regressão, $T_h$, é menor e varia com $h$.
+
+\begin{table}[H]
+\centering
+\caption{Configuração da estimação e da avaliação preditiva}
+\label{tab:procedimento-avaliacao}
+\begin{tabular}{p{0.32\textwidth}p{0.58\textwidth}}
+\toprule
+\textbf{Componente} & \textbf{Especificação} \\
+\midrule
+Base e frequência & 122 séries mensais da FRED-MD, \textit{vintage} de janeiro de 2016 \\
+Período total & Fevereiro de 1960 a dezembro de 2015 \\
+Tratamento dos dados & Valores utilizados como fornecidos, sem nova transformação \\
+Horizontes & $h\in\{1,3,6,12\}$ meses, por previsão direta \\
+Janela de estimação & Móvel, com tamanho fixo de 504 observações mensais brutas \\
+Amostra efetiva $T_h$ & 492, 490, 487 e 481 observações para $h=1,3,6$ e $12$ \\
+Previsões fora da amostra & 167, 165, 162 e 156 para $h=1,3,6$ e $12$ \\
+Modelos candidatos & Média histórica, 66 modelos CSR com $k=2$ e AR(12) completo \\
+Métodos comparados & \CL{}, AR(12) e CSR com pesos iguais \\
+Avaliação & RMSE, frequência de menor RMSE e teste de Giacomini--White \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Estimação com janela móvel}
+\label{sec:janela-movel}
+
+Os modelos são estimados com janela móvel de tamanho fixo igual a 504 observações mensais, equivalente a aproximadamente 42 anos. A primeira janela começa em fevereiro de 1960. A cada origem de previsão, a observação mais antiga é retirada e a mais recente é acrescentada; em seguida, todos os modelos e os pesos são reestimados.
+
+O tamanho da janela é importante para a estimação da matriz de risco. O modelo abrangente \AR{} possui 13 parâmetros, incluindo a constante. Depois da criação das defasagens e do alinhamento com o horizonte, as regressões utilizam $T_h=492$, 490, 487 e 481 observações para $h=1$, 3, 6 e 12. Consequentemente, o modelo completo dispõe de 479, 477, 474 e 468 graus de liberdade residuais, respectivamente. Esses tamanhos amostrais favorecem o condicionamento de $\widehat M_X$ e de $\widehat W_X$. A janela longa também reduz o ruído presente em $\widehat\theta^{*}$ e $\widehat\theta_j$. Como esses estimadores entram multiplicados por $\sqrt{T_h}$ na construção de $\widehat\vartheta_j$ e, posteriormente, de forma quadrática em $\widehat B$, uma janela curta poderia gerar instabilidade e concentração excessiva dos pesos.
+
+O número de previsões fora da amostra varia com o horizonte: 167 para $h=1$, 165 para $h=3$, 162 para $h=6$ e 156 para $h=12$. A primeira origem é janeiro de 2002; as primeiras datas-alvo são fevereiro de 2002, abril de 2002, julho de 2002 e janeiro de 2003, respectivamente. A última data-alvo é dezembro de 2015 em todos os horizontes. O período inclui a crise financeira de 2008--2009, mas não inclui a pandemia de 2020. A utilização de uma janela de tamanho fixo atende à estrutura de avaliação de \citet{giacominiwhite2006} e evita que o tamanho da amostra de estimação cresça ao longo das origens de previsão.
+
+\section{Avaliação da capacidade preditiva}
+\label{sec:avaliacao}
+
+Para cada série e método, calcula-se o erro quadrático médio de previsão
+\begin{equation}
+    MSE=\frac{1}{P}\sum_{t=1}^{P}\left(y_t-\widehat y_t\right)^2
+\end{equation}
+e sua raiz,
+\begin{equation}
+    RMSE=\sqrt{MSE}.
+\end{equation}
+
+Diferenças de RMSE são descritivas e não indicam, por si sós, se a superioridade observada é estatisticamente distinta de zero. Por isso, realizam-se também testes de capacidade preditiva de \citet{giacominiwhite2006} entre \CL{} e cada competidor. A aplicação utiliza a versão incondicional do teste, equivalente a uma regressão apenas com intercepto para o diferencial de perda. A janela móvel de tamanho fixo preserva a incerteza decorrente da reestimação dos modelos.
+
+A literatura também inclui testes de acurácia preditiva como os de \citet{dieboldmariano1995} e \citet{clarkmccracken2001}. A escolha de Giacomini--White neste trabalho decorre de sua adequação a procedimentos com reestimação por janela móvel e à comparação de modelos aninhados ou não aninhados.
+
+Para cada comparação, define-se o diferencial de perda absoluta
+\begin{equation}
+    d_t
+    =\left|y_t-\widehat y_t^{CL}\right|
+    -\left|y_t-\widehat y_t^{c}\right|,
+    \label{eq:gw-diferencial}
+\end{equation}
+em que $c$ representa o método concorrente. A estatística utilizada é
+\begin{equation}
+    Z_{GW}
+    =\frac{\overline d}
+    {\sqrt{\widehat V_d/P}},
+    \label{eq:gw-estatistica}
+\end{equation}
+onde $\widehat V_d$ é a variância de longo prazo de $d_t$, estimada pela variância amostral de $d_t$ para $h=1$ e, para $h>1$, por HAC com núcleo de Bartlett e $h-1$ defasagens, seguindo a lógica de erros sobrepostos \citep{neweywest1987}. Sob a hipótese nula de igualdade de capacidade preditiva, $Z_{GW}$ possui distribuição assintótica normal padrão. Valores negativos favorecem \CL{}, enquanto valores positivos favorecem o concorrente. Embora os pesos sejam estimados sob perda quadrática, a perda absoluta é utilizada no teste como avaliação complementar, menos sensível a erros extremos. O erro absoluto médio é denotado por MAE (\textit{mean absolute error}).
+
+Reportam-se testes bilaterais de igualdade de capacidade preditiva e testes unilaterais para a direção de melhor desempenho. Os testes são feitos individualmente para as 122 séries. A tabela principal utiliza o nível nominal de 5\%; adicionalmente, apresenta-se uma análise de sensibilidade com correção de Holm \citep{holm1979}. As contagens agregadas são uma síntese da evidência e não constituem um único teste de superioridade para todo o painel.
+
+\chapter{Resultados}
+\label{chap:resultados}
+
+\section{Desempenho agregado pelo RMSE}
+
+A Tabela~\ref{tab:rmse} apresenta a média do RMSE entre as 122 séries. \CL{} possui o menor valor médio em um mês e uma vantagem numericamente muito pequena em três meses. O \AR{} apresenta o menor RMSE médio em seis e 12 meses. Como as séries podem possuir escalas distintas, essa média é apresentada como medida complementar às comparações calculadas dentro de cada série.
+
+\begin{table}[H]
+\centering
+\caption{RMSE médio entre as 122 séries}
+\label{tab:rmse}
+\begin{tabular}{ccccc}
+\toprule
+$h$ & \AR{} & CSR igual & \CL{} & Método com menor RMSE médio \\
+\midrule
+1  & 0,085299 & 0,105093 & \textbf{0,084677} & \CL{} \\
+3  & 0,104105 & 0,118655 & \textbf{0,104083} & \CL{} \\
+6  & \textbf{0,122156} & 0,134231 & 0,122389 & \AR{} \\
+12 & \textbf{0,153674} & 0,161493 & 0,154297 & \AR{} \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+\begin{minipage}{0.92\textwidth}
+\footnotesize\textit{Nota:} cada valor é a média dos RMSE calculados separadamente para as 122 séries. Em $h=3$, a diferença entre \CL{} e \AR{} aparece apenas além da quarta casa decimal. A média deve ser interpretada em conjunto com as comparações por série.
+\end{minipage}
+\end{table}
+
+Em termos de frequência, \CL{} apresenta RMSE menor que o \AR{} em 71, 67, 69 e 87 das 122 séries, para $h=1,3,6$ e $12$, respectivamente. Contra o CSR igual, as contagens são 100, 80, 70 e 53 séries. Assim, a média agregada e a frequência por série podem apontar em direções diferentes, especialmente quando as diferenças são pequenas.
+
+Não há contradição entre a média do RMSE e essas frequências. A média atribui influência maior a séries com erros numericamente elevados, enquanto a frequência trata todas as séries de maneira igual. Assim, ganhos expressivos em um subconjunto podem reduzir o RMSE médio mesmo quando o método perde por margens pequenas na maioria das séries.
+
+Para reduzir a influência das diferenças de escala, a Tabela~\ref{tab:rmse-relativo} apresenta razões de RMSE calculadas por série e posteriormente resumidas pela mediana. Uma razão inferior a um favorece \CL{}. Em relação ao \AR{}, as medianas ficam ligeiramente abaixo de um nos quatro horizontes. Contra o CSR igual, a mediana favorece \CL{} até seis meses e fica ligeiramente acima de um em 12 meses. As médias geométricas das razões $RMSE_{CL}/RMSE_{AR}$ são 0,9965, 0,9968, 0,9974 e 0,9966; contra o CSR igual, são 0,8796, 0,9368, 0,9623 e 0,9856. Esses valores confirmam que os ganhos frente ao \AR{} são pequenos, enquanto a vantagem frente ao CSR igual é mais pronunciada no horizonte curto.
+
+\begin{table}[H]
+\centering
+\caption{Desempenho relativo de \CL{} por horizonte}
+\label{tab:rmse-relativo}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ccccc}
+\toprule
+$h$ & Mediana $RMSE_{CL}/RMSE_{AR}$ & Mediana $RMSE_{CL}/RMSE_{CSR}$ & \CL{} vence AR (\%) & \CL{} vence CSR (\%) \\
+\midrule
+1  & 0,9957 & 0,9439 & 58,2 & 82,0 \\
+3  & 0,9986 & 0,9859 & 54,9 & 65,6 \\
+6  & 0,9962 & 0,9931 & 56,6 & 57,4 \\
+12 & 0,9945 & 1,0020 & 71,3 & 43,4 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.3em}
+\begin{minipage}{0.92\textwidth}
+\footnotesize\textit{Nota:} as razões são calculadas separadamente para cada série e resumidas pela mediana. Valores inferiores a um indicam menor RMSE para \CL{}. As frequências correspondem à proporção das 122 séries em que \CL{} apresenta menor RMSE.
+\end{minipage}
+\end{table}
+
+\section{Teste de Giacomini--White}
+
+A Tabela~\ref{tab:gw} resume os testes bilaterais e unilaterais a 5\%. Na comparação com o \AR{}, \CL{} apresenta menor MAE entre 76 e 91 das 122 séries, conforme o horizonte. Frente ao CSR igual, a evidência é particularmente favorável a \CL{} em um mês e se torna mais equilibrada em 12 meses.
+
+\begin{table}[H]
+\centering
+\caption{Resumo dos testes de Giacomini--White}
+\label{tab:gw}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{clrrrrr}
+\toprule
+$h$ & Comparador & Menor MAE para \CL{} & Bilat. \CL{} & Bilat. comparador & Unilat. \CL{} & Unilat. comparador \\
+\midrule
+1  & \AR{}     & 78/122 & 29 & 5  & 35 & 8  \\
+1  & CSR igual & 93/122 & 48 & 2  & 54 & 3  \\
+3  & \AR{}     & 76/122 & 17 & 7  & 27 & 13 \\
+3  & CSR igual & 77/122 & 36 & 7  & 40 & 17 \\
+6  & \AR{}     & 80/122 & 19 & 10 & 26 & 10 \\
+6  & CSR igual & 70/122 & 31 & 7  & 36 & 11 \\
+12 & \AR{}     & 91/122 & 24 & 9  & 28 & 10 \\
+12 & CSR igual & 50/122 & 22 & 11 & 25 & 19 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.3em}
+\begin{minipage}{0.92\textwidth}
+\footnotesize\textit{Nota:} contagens recalculadas para as 122 séries do arquivo \texttt{dados\_Medeiros.csv}. ``Bilat.'' indica rejeição da igualdade de capacidade preditiva em teste bilateral a 5\%, classificada pelo sinal da diferença média de perda. ``Unilat.'' indica rejeição a 5\% na alternativa direcional correspondente. Como o teste unilateral a 5\% equivale, no caso simétrico, a um teste bilateral a 10\%, suas contagens podem ser maiores que as bilaterais a 5\%. Os valores desta tabela ainda não recebem correção para comparações múltiplas.
+\end{minipage}
+\end{table}
+
+Nos testes unilaterais contra o \AR{}, a superioridade de \CL{} é significativa em 35, 27, 26 e 28 séries para $h=1,3,6$ e $12$, enquanto o \AR{} é significativamente melhor em 8, 13, 10 e 10 séries. Essas contagens foram obtidas diretamente dos $p$-valores da nova aplicação. Entre as diferenças bilaterais significativas, há mais resultados favoráveis a \CL{} em todos os horizontes, mas a evidência não estabelece dominância geral.
+
+A comparação com o CSR igual favorece \CL{} sobretudo no curto prazo. Nos testes unilaterais, \CL{} é significativamente melhor em 54, 40, 36 e 25 séries, enquanto o CSR igual é significativamente melhor em 3, 17, 11 e 19 séries. Em 12 meses, \CL{} apresenta menor MAE em apenas 50 das 122 séries, indicando maior heterogeneidade.
+
+Esse padrão é compatível com o \textit{forecast combination puzzle}. A regra $1/N$ evita o custo de estimar pesos e pode ser competitiva quando as diferenças entre os candidatos são pequenas \citep{smithwallis2009}. O resultado, contudo, deve ser interpretado como associação empírica: o exercício não identifica causalmente o mecanismo responsável pelas diferenças de desempenho.
+
+A realização simultânea de 122 testes em cada horizonte e comparação aumenta a probabilidade de ao menos uma rejeição indevida. A correção de Bonferroni controla esse erro familiar ao comparar cada $p$-valor com o mesmo limite $\alpha/m$; com $\alpha=0{,}05$ e $m=122$, o limite seria aproximadamente $0{,}00041$ para todos os testes \citep{dunn1961}. Embora válido mesmo sob dependência entre as séries, esse critério pode ser excessivamente conservador.
+
+O procedimento de Holm preserva o controle do erro familiar e é uniformemente pelo menos tão poderoso quanto Bonferroni \citep{holm1979}. Ordenam-se os $p$-valores como $p_{(1)}\leq\cdots\leq p_{(m)}$ e compara-se sequencialmente $p_{(i)}$ com $\alpha/(m-i+1)$. O menor $p$-valor recebe a penalidade máxima, $\alpha/m$. Se essa hipótese é rejeitada, restam no máximo $m-1$ hipóteses nulas verdadeiras, de modo que o segundo $p$-valor é comparado com $\alpha/(m-1)$, e assim sucessivamente. O procedimento é interrompido na primeira não rejeição, e as hipóteses restantes também não são rejeitadas. Escolheu-se Holm porque ele mantém o mesmo controle forte do erro familiar de Bonferroni, mas evita impor o limiar mais severo a todos os testes.
+
+Como análise de sensibilidade à multiplicidade, aplicou-se Holm aos testes bilaterais separadamente dentro de cada combinação de horizonte e comparador. A Tabela~\ref{tab:holm} mostra redução expressiva das contagens, sobretudo na comparação com o \AR{}, indicando que muitas diferenças individuais não são suficientemente fortes para sobreviver ao ajuste.
+
+\begin{table}[H]
+\centering
+\caption{Testes bilaterais significativos após correção de Holm}
+\label{tab:holm}
+\begin{tabular}{crrr|rrr}
+\toprule
+& \multicolumn{3}{c}{Comparação com \AR{}} & \multicolumn{3}{c}{Comparação com CSR igual} \\
+$h$ & Total & Favorece \CL{} & Favorece \AR{} & Total & Favorece \CL{} & Favorece CSR \\
+\midrule
+1  & 3 & 3 & 0 & 29 & 28 & 1 \\
+3  & 8 & 5 & 3 & 21 & 21 & 0 \\
+6  & 6 & 2 & 4 & 16 & 15 & 1 \\
+12 & 5 & 1 & 4 & 5  & 3  & 2 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+\begin{minipage}{0.92\textwidth}
+\footnotesize\textit{Nota:} correção de Holm aplicada separadamente às 122 séries em cada horizonte e comparação, com nível familiar de 5\%. A direção é definida pelo sinal da diferença média de perda.
+\end{minipage}
+\end{table}
+
+A redução da significância após Holm também deve ser interpretada à luz do poder dos testes. O exercício dispõe de apenas $P=156$ a $167$ previsões fora da amostra. Além disso, para $h>1$, a variância de longo prazo é estimada por HAC, o que tende a elevar os erros-padrão quando os diferenciais de perda apresentam dependência serial. Nesse contexto, exigir inicialmente $p_{(1)}\leq 0{,}05/122\approx0{,}00041$ torna o procedimento bastante exigente. A ausência de significância após Holm não demonstra equivalência entre os métodos; ela indica que a amostra fora da amostra pode não ter poder suficiente para detectar diferenças pequenas de acurácia série a série.
+
+Uma atualização da base até 2025 aumentaria substancialmente o número de previsões fora da amostra e poderia elevar o poder dos testes. Entretanto, isso não garante maior número de rejeições: episódios como a pandemia podem ampliar tanto as diferenças de desempenho quanto a variabilidade dos diferenciais de perda. Assim, o efeito da atualização sobre os testes deve ser determinado por uma nova aplicação, e não inferido apenas pelo aumento de $P$.
+
+\section{Exemplos ilustrativos de trajetórias previstas}
+
+Para complementar as comparações agregadas, esta seção apresenta quatro séries selecionadas por um critério explícito de representatividade, e não pela aparência dos gráficos. Os casos correspondem a quatro configurações distintas: menor erro para \CL{}, menor erro para o CSR com pesos iguais, menor erro para o \AR{} e desempenho aproximadamente equivalente entre os métodos. A seleção tem finalidade ilustrativa; as conclusões do trabalho permanecem baseadas no conjunto das 122 séries.
+
+\begin{table}[H]
+\centering
+\caption{RMSE dos casos ilustrativos}
+\label{tab:casos-ilustrativos}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Série & $h$ & \AR{} & CSR igual & \CL{} & Leitura do caso \\
+\midrule
+FEDFUNDS & 1  & 0,127850 & 0,145650 & \textbf{0,120668} & Menor RMSE para \CL{} \\
+RETAILx  & 1  & 0,010800 & \textbf{0,009927} & 0,010620 & Menor RMSE para CSR igual \\
+CPIMEDSL & 12 & \textbf{0,001721} & 0,001883 & 0,001802 & Menor RMSE para \AR{} \\
+INDPRO   & 6  & 0,007244 & 0,007292 & 0,007256 & Desempenho semelhante \\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.3em}
+\begin{minipage}{0.92\textwidth}
+\footnotesize\textit{Nota:} FEDFUNDS é a taxa dos fundos federais; RETAILx corresponde às vendas no varejo; CPIMEDSL é o índice de preços de serviços médicos; e INDPRO é o índice de produção industrial. Em INDPRO, as diferenças bilaterais de perda absoluta entre \CL{} e os concorrentes não são significativas a 5\%.
+\end{minipage}
+\end{table}
+
+No horizonte de um mês, FEDFUNDS constitui um caso favorável a \CL{}: seu RMSE é aproximadamente 5,6\% inferior ao do \AR{} e 17,2\% inferior ao do CSR igual, e os testes bilaterais de Giacomini--White rejeitam a igualdade de capacidade preditiva nas duas comparações. RETAILx mostra a situação oposta em relação à combinação simples: o CSR igual apresenta o menor RMSE, e a diferença de perda absoluta frente a \CL{} é significativa a 5\%. Assim, mesmo no horizonte em que os resultados agregados mais favorecem \CL{}, há heterogeneidade entre as séries.
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=0.96\textwidth]{forecast_fedfunds_h01.png}
+
+    \vspace{0.25cm}
+    \small (a) Taxa dos fundos federais (FEDFUNDS), $h=1$.
+
+    \vspace{0.55cm}
+    \includegraphics[width=0.96\textwidth]{forecast_retail_h01.png}
+
+    \vspace{0.25cm}
+    \small (b) Vendas no varejo (RETAILx), $h=1$.
+    \caption{Trajetórias realizadas e previstas em dois casos do horizonte de um mês}
+    \label{fig:trajetorias-h1}
+\end{figure}
+
+Em CPIMEDSL, no horizonte de 12 meses, o \AR{} apresenta o menor RMSE; a diferença de perda absoluta entre \CL{} e \AR{} também é estatisticamente significativa. Em INDPRO, para seis meses, os RMSE são muito próximos e os testes bilaterais não rejeitam a igualdade entre \CL{} e nenhum dos dois concorrentes. Esses exemplos reforçam que a classificação dos métodos varia com a série e o horizonte, em consonância com os resultados agregados.
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=0.96\textwidth]{forecast_cpimed_h12.png}
+
+    \vspace{0.25cm}
+    \small (a) Índice de preços de serviços médicos (CPIMEDSL), $h=12$.
+
+    \vspace{0.55cm}
+    \includegraphics[width=0.96\textwidth]{forecast_indpro_h06.png}
+
+    \vspace{0.25cm}
+    \small (b) Produção industrial (INDPRO), $h=6$.
+    \caption{Trajetórias realizadas e previstas em casos de maior horizonte}
+    \label{fig:trajetorias-horizontes-maiores}
+\end{figure}
+
+\clearpage
+
+\section{Distribuição dos pesos}
+
+A Tabela~\ref{tab:pesos} decompõe o peso médio entre a média histórica, os 66 modelos CSR e o \AR{}. No horizonte de um mês, o \AR{} recebe, em média, 50,0\% do peso. Essa participação cai progressivamente até 31,5\% em 12 meses, enquanto o peso agregado dos modelos CSR cresce de 50,0\% para 67,1\%.
+
+\begin{table}[H]
+\centering
+\caption{Resumo dos pesos da combinação \CL{}}
+\label{tab:pesos}
+\begin{tabular}{crrrrr}
+\toprule
+$h$ & Média & CSR total & \AR{} & Séries com $w_{AR}>0{,}5$ & $N$ efetivo \\
+\midrule
+1  & 0,0002 & 0,4995 & 0,5003 & 61 & 2,90 \\
+3  & 0,0000 & 0,5707 & 0,4293 & 41 & 3,47 \\
+6  & 0,0006 & 0,6256 & 0,3738 & 31 & 3,64 \\
+12 & 0,0145 & 0,6707 & 0,3148 & 14 & 4,02 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+\begin{minipage}{0.92\textwidth}
+\footnotesize\textit{Nota:} médias entre as 122 séries. O número efetivo de modelos é $1/\sum_j w_j^2$, calculado em cada janela e posteriormente promediado entre janelas e séries.
+\end{minipage}
+\end{table}
+
+A média histórica recebe peso próximo de zero nos horizontes curtos e 1,45\% em $h=12$. Apesar de pequeno em média, esse peso alcança aproximadamente 25,7\% em NDMANEMP e 23,8\% em MANEMP no horizonte de 12 meses. O número efetivo de modelos cresce de 2,90 para 4,02, indicando que a combinação se torna um pouco mais diversificada nos horizontes maiores, embora permaneça concentrada em relação aos 68 candidatos disponíveis.
+
+As Figuras~\ref{fig:heatmap1} e~\ref{fig:heatmap12} apresentam os pesos médios por série e modelo nos horizontes extremos. A primeira coluna corresponde à média, as 66 colunas intermediárias aos pares de defasagens CSR e a última ao \AR{}. A transformação da escala de cores torna visíveis pesos pequenos; por essa razão, a intensidade visual não deve ser interpretada como proporção linear. Os heatmaps dos horizontes de 3 e 6 meses são apresentados no Apêndice~\ref{ap:heatmaps-complementares}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{heatmap_h01.png}
+    \caption{Pesos médios da combinação \CL{} para $h=1$}
+    \label{fig:heatmap1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{heatmap_h12.png}
+    \caption{Pesos médios da combinação \CL{} para $h=12$}
+    \label{fig:heatmap12}
+\end{figure}
+
+Nos heatmaps, o rótulo 1 corresponde a $y_t$ e o rótulo 12 corresponde a $y_{t-11}$. Portanto, a distância entre o regressor e a variável-alvo também depende do horizonte: em $h=12$, o rótulo 1 já está 12 meses antes do alvo, enquanto o rótulo 12 está 23 meses antes. O par 1--2 apresenta o maior peso médio entre os subconjuntos nos quatro horizontes, e o par 1--12 também se destaca em $h=12$. Esses achados são descritivos e não devem ser interpretados automaticamente como evidência de sazonalidade ou causalidade.
+
+\section{Leitura conjunta das evidências}
+
+As medidas empregadas respondem a perguntas distintas. O RMSE médio resume a magnitude dos erros, mas atribui maior influência às séries com escala mais elevada. As razões medianas, as médias geométricas e as frequências de vitória comparam os métodos dentro de cada série. Os testes de Giacomini--White incorporam a variabilidade temporal do diferencial de perda absoluta, e a correção de Holm mostra a sensibilidade das contagens à multiplicidade. Em relação ao \AR{}, \CL{} apresenta vantagens pequenas e disseminadas, sem ampla superioridade após a correção. Frente ao CSR igual, a evidência favorece \CL{} no curto prazo e se torna mais heterogênea em 12 meses. Para $h>1$, todas essas conclusões são empíricas e não carregam a garantia de otimalidade assintótica estabelecida para um passo à frente.
+
+\chapter{Conclusão}
+\label{chap:conclusao}
+
+Este trabalho avaliou a combinação de \citet{chenliu2023} em 122 séries macroeconômicas mensais dos Estados Unidos, entre fevereiro de 1960 e dezembro de 2015. A análise empregou previsões diretas para quatro horizontes, janela móvel de tamanho fixo, 66 modelos CSR, a média da variável dependente e o modelo \AR{} completo.
+
+Em comparação ao \AR{}, \CL{} apresentou menor RMSE na maioria das séries em todos os horizontes, mas as diferenças agregadas foram pequenas. O RMSE médio favoreceu \CL{} em um mês e, por margem praticamente nula, em três meses; o \AR{} apresentou o menor valor médio em seis e 12 meses. Os testes de capacidade preditiva produziram mais diferenças favoráveis a \CL{} do que ao \AR{}, porém a correção de Holm reduziu substancialmente as contagens de significância. A evidência indica competitividade, e não dominância uniforme.
+
+Contra o CSR com pesos iguais, a evidência foi particularmente favorável a \CL{} em um mês: a combinação estimada apresentou menor RMSE em 100 das 122 séries e menor MAE em 93. A vantagem permaneceu em três e seis meses, embora com magnitude decrescente. Em 12 meses, o CSR igual apresentou menor RMSE em 69 séries, enquanto os testes de perda absoluta ficaram mais equilibrados. Assim, a estimação dos pesos gera ganhos relevantes no curto prazo, mas a regra simples permanece competitiva no horizonte mais longo.
+
+A análise dos pesos ajuda a interpretar esse resultado. O \AR{} recebe aproximadamente metade do peso no horizonte de um mês e perde espaço para os modelos CSR à medida que o horizonte cresce. A média histórica é pouco utilizada em termos agregados, mas funciona como alternativa relevante para algumas séries no horizonte longo. Embora existam 68 candidatos, o número efetivo médio de modelos varia apenas de 2,90 a 4,02.
+
+Há limitações importantes. A média de RMSE entre séries é sensível às diferenças de escala; a correção de Holm mostra que parte das diferenças individuais não permanece significativa após o controle da multiplicidade; e a aplicação considera apenas uma dimensão dos subconjuntos, $k=2$. A procedência e as transformações do arquivo de dados devem permanecer documentadas no material de reprodução. Além disso, os resultados refletem uma base macroeconômica dos Estados Unidos encerrada em 2015 e não devem ser extrapolados automaticamente para outros países, frequências ou períodos.
+
+Extensões futuras podem comparar diferentes tamanhos de subconjunto, avaliar a estabilidade dos resultados em janelas alternativas, atualizar a base de dados e aplicar o método a séries brasileiras. Outra possibilidade é investigar quais características --- persistência, volatilidade ou categoria macroeconômica --- explicam a concentração dos pesos e o ganho relativo da combinação.
+
+Em síntese, o método de \CL{} oferece uma alternativa teoricamente fundamentada para previsões de um passo e empiricamente competitiva nos demais horizontes. Seu desempenho depende do horizonte, do concorrente e da medida de perda. A aplicação documenta uma vantagem clara frente ao CSR igual no curto prazo, diferenças pequenas em relação ao \AR{} e redução dos ganhos em horizontes mais longos. Para $h>1$, os resultados devem ser lidos como evidência empírica, sem a garantia formal de otimalidade assintótica estabelecida por \citet{chenliu2023} para um passo à frente.
+
+\clearpage
+\addcontentsline{toc}{chapter}{Referências Bibliográficas}
+\bibliographystyle{apalike-br}
+\bibliography{referencias}
+
+\appendix
+\chapter{Reprodutibilidade}
+\label{ap:reprodutibilidade}
+
+As rotinas computacionais foram implementadas em Python. A reprodução da análise principal parte do arquivo \texttt{dados\_Medeiros.csv}, utilizado sem novas transformações, e compreende três etapas: estimação das previsões e dos pesos com janela móvel; cálculo das medidas de desempenho e dos testes de Giacomini--White; e geração das tabelas e dos mapas de calor.
+
+A implementação utiliza principalmente os pacotes NumPy, pandas, SciPy e Matplotlib. Em cada origem de previsão, os modelos candidatos e os pesos da combinação são reestimados, e as previsões, métricas e sequências de pesos são armazenadas para a construção dos resultados apresentados. Os testes automatizados verificam o alinhamento temporal das previsões diretas, o tamanho efetivo da amostra, o uso de HAC nos horizontes maiores, a restrição dos pesos ao simplex e a implementação do teste GW.
+
+\begin{table}[H]
+\centering
+\caption{Arquivos centrais para reprodução dos resultados}
+\label{tab:arquivos-reproducao}
+\begin{tabular}{p{0.31\textwidth}p{0.61\textwidth}}
+\toprule
+\textbf{Arquivo} & \textbf{Função} \\
+\midrule
+\texttt{dados\_Medeiros.csv} & Base mensal com 122 séries utilizada na aplicação principal. \\
+\texttt{forecast\_combination.py} & Constrói as previsões diretas, estima os pesos e calcula as medidas de desempenho. \\
+\texttt{execute\_series.py} & Executa todas as séries e horizontes no cenário \texttt{resultados\_medeiros}. \\
+\texttt{plots.py} & Valida as métricas e produz tabelas e gráficos de resultados. \\
+\texttt{heatmap.py} & Resume os pesos e produz os heatmaps por horizonte. \\
+\texttt{test\_pipeline.py} & Executa testes de alinhamento, HAC, GW e restrições dos pesos. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A sequência de execução é:
+\begin{verbatim}
+python -m unittest discover -p "test_*.py" -v
+python execute_series.py --scenario resultados_medeiros
+python plots.py --scenario resultados_medeiros
+python heatmap.py --scenario resultados_medeiros
+\end{verbatim}
+
+Os códigos, a configuração do ambiente computacional, a identificação da versão dos dados e os arquivos necessários à reprodução dos resultados serão disponibilizados em repositório eletrônico associado à versão final do trabalho.
+
+\chapter{Heatmaps complementares}
+\label{ap:heatmaps-complementares}
+
+Os heatmaps a seguir complementam a análise dos horizontes extremos apresentada no texto principal.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{heatmap_h03.png}
+    \caption{Pesos médios da combinação \CL{} para $h=3$}
+    \label{fig:heatmap3}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{heatmap_h06.png}
+    \caption{Pesos médios da combinação \CL{} para $h=6$}
+    \label{fig:heatmap6}
+\end{figure}
+
+\end{document}
+
